@@ -774,18 +774,18 @@ async function importPack(j){
   let p=find('profile',x=>norm(x.name)===norm(j.perfil)||norm(x.name).startsWith(norm(j.perfil)+' '))||put({id:'lc-p-'+slug(j.perfil),type:'profile',name:j.perfil,avatar:j.avatar||''});
   const isBank=a=>a.kind!=='cartao'&&!a.arch&&(a.bank||guessBank(a.name))===j.conta.banco;
   const acc=find('account',a=>isBank(a)&&a.owner===p.id)||find('account',a=>isBank(a)&&!a.owner)||put({id:'lc-a-'+j.conta.banco+'-'+slug(j.perfil),type:'account',name:j.conta.nome,kind:'corrente',bank:j.conta.banco,initial:0,owner:p.id});
-  const cat=(mae,sub)=>{
-    const m=find('cat',c=>c.kind==='despesa'&&!c.parent&&norm(c.name)===norm(mae))||put({id:cid('despesa',mae),type:'cat',kind:'despesa',name:mae,parent:null});
-    if(!sub)return m.id;return(find('cat',c=>c.parent===m.id&&norm(c.name)===norm(sub))||put({id:cid('despesa',mae,sub),type:'cat',kind:'despesa',name:sub,parent:m.id})).id};
+  const cat=(kind,mae,sub)=>{
+    const m=find('cat',c=>c.kind===kind&&!c.parent&&norm(c.name)===norm(mae))||put({id:cid(kind,mae),type:'cat',kind,name:mae,parent:null});
+    if(!sub)return m.id;return(find('cat',c=>c.parent===m.id&&norm(c.name)===norm(sub))||put({id:cid(kind,mae,sub),type:'cat',kind,name:sub,parent:m.id})).id};
   let n=0;
   for(const i of j.itens){
     const id='lc-'+i.key;if(recs.has(id))continue;
     const s=find('sup',x=>norm(x.name)===norm(i.fornecedor))||put({id:'lc-s-'+slug(i.fornecedor),type:'sup',name:i.fornecedor});
-    put({id,type:'rule',kind:'despesa',amount:i.valor,desc:i.nome,accountId:acc.id,toAccountId:null,catId:cat(...i.categoria),supplierId:s.id,profileId:p.id,freq:'mensal',start:j.inicio+'-01',end:null,due:i.venc,pay:i.previsao,variable:!!i.variavel,auto:false});n++;
+    const kind=i.tipo==='receita'?'receita':'despesa';put({id,type:'rule',kind,amount:i.valor,desc:i.nome,accountId:i.semConta?null:acc.id,toAccountId:null,catId:cat(kind,...i.categoria),supplierId:s.id,profileId:p.id,freq:'mensal',start:j.inicio+'-01',end:null,due:i.venc,pay:i.previsao,variable:!!i.variavel,auto:false});n++;
   }
   if(!n)return toast('Esses lançamentos já estavam no aplicativo.');
   await save(add);if(!get(meta.me))await setMeta('me',p.id);await setMeta('lastAcc',acc.id);
-  toast(`${n} recorrências adicionadas.`);month=j.inicio;tab='pagar';page='lanc';entering=true;render();
+  toast(`${n} recorrências adicionadas.`);month=j.inicio;tab=j.itens.every(i=>i.tipo==='receita')?'receber':'pagar';page='lanc';entering=true;render();
 }
 function pickFile(){const i=h('input',{type:'file',accept:'.json,application/json'});i.onchange=async()=>{const f=i.files[0];if(!f)return;let l;try{const j=JSON.parse(await f.text());if(j.app==='meu-financeiro'&&j.pacote)return await importPack(j)}catch{}try{l=readFileData(await f.text())}catch(e){return toast(e instanceof SyntaxError?'Este arquivo não é uma cópia deste aplicativo.':e.message)}
   if(!all('profile').length){await merge(l);return render()}
